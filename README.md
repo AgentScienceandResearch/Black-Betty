@@ -1,16 +1,19 @@
 # 🎸 Black Betty - AI Distribution Hub
 
-**Black Betty** is a centralized operations hub for distributing AI/LLM requests across your network of applications. It manages API keys, intelligently routes requests to appropriate LLMs and agents, and serves as a single access point for all your AI integrations.
+**Black Betty** is a centralized operations hub for distributing AI/LLM requests across your network of applications. Each application specifies which agent it wants to use, and Black Betty routes the request to the appropriate LLM with the correct API key.
 
-## 🌟 Features
+## 🌟 Core Concept
 
-- **Centralized API Key Management**: Securely store and manage all your LLM API keys in one place
-- **Intelligent Routing**: Automatically routes requests to the appropriate LLM based on keywords, intent, or explicit directives
-- **Multi-Provider Support**: Works with OpenAI, Anthropic, Google AI, Cohere, and more
-- **Agent-Specific Keys**: Support for different API keys for specific agents or use cases
-- **RESTful API**: Clean HTTP endpoints for easy integration with any application
-- **Railway Ready**: Configured for seamless deployment to Railway
-- **Secure**: Environment-based secrets, authentication support, and CORS protection
+**Agent-Based Workflow:**
+1. **Application** sends a request with an `agent` identifier and a `prompt`
+2. **Black Betty** maps the agent to the correct LLM provider and API key
+3. **LLM** processes the request and returns a response
+4. **Black Betty** sends the response back to the application
+
+Each agent is tied to:
+- A specific LLM provider (OpenAI, Anthropic, Google, etc.)
+- A specific model (GPT-4, Claude-3-Opus, etc.)
+- A dedicated API key (application-specific or generic)
 
 ## 📁 Project Structure
 
@@ -18,11 +21,11 @@
 Black-Betty/
 ├── src/
 │   ├── server.js           # Express server and API endpoints
-│   ├── llm-router.js       # Intelligent routing logic
+│   ├── llm-router.js       # Agent-based routing logic
 │   ├── llm-client.js       # LLM provider integrations
 │   └── config-manager.js   # Configuration management
 ├── config/
-│   └── llm-config.json     # Provider, model, and agent configurations
+│   └── llm-config.json     # Agent definitions with provider/model/key mappings
 ├── .env.example            # Environment variable template
 ├── .gitignore             # Git ignore rules (protects API keys)
 ├── package.json           # Dependencies and scripts
@@ -38,7 +41,7 @@ cd Black-Betty
 npm install
 ```
 
-### 2. Configure Environment Variables
+### 2. Configure Agent API Keys
 
 Copy the example environment file and add your API keys:
 
@@ -46,24 +49,21 @@ Copy the example environment file and add your API keys:
 cp .env.example .env
 ```
 
-Edit `.env` and add your actual API keys:
+Edit `.env` and add your actual API keys for each agent:
 
 ```env
-PORT=3000
-NODE_ENV=production
+# Generic agent (default)
+GENERIC_API_KEY=sk-...
 
-# Add your API keys
-OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
-GOOGLE_API_KEY=...
-COHERE_API_KEY=...
-
-# Optional: Agent-specific keys
-OPENAI_AGENT_ASSISTANT_KEY=sk-...
+# Application-specific agents
+APP1_ASSISTANT_API_KEY=sk-...
+APP2_CREATIVE_API_KEY=sk-ant-...
+APP3_CODER_API_KEY=sk-...
+ANALYSIS_AGENT_API_KEY=...
+FAST_RESPONDER_API_KEY=sk-...
 
 # Security
 API_SECRET_KEY=your_secret_key_here
-ALLOWED_ORIGINS=http://localhost:3000,https://yourdomain.com
 ```
 
 ### 3. Run the Server
@@ -89,28 +89,70 @@ GET /health
 
 Returns server status and timestamp.
 
-### Get Available Routes
+### Get All Available Agents
 ```bash
-GET /api/routes
+GET /api/agents
 ```
 
-Returns all available providers, agents, and models.
+Returns all configured agents with their descriptions and configurations.
 
 **Example Response:**
 ```json
 {
   "success": true,
-  "routes": {
-    "openai": {
-      "name": "OpenAI",
-      "agents": ["default", "assistant"],
-      "models": ["gpt-4", "gpt-4-turbo", "gpt-3.5-turbo"]
+  "agents": [
+    {
+      "name": "generic",
+      "description": "Default generic agent for general purpose requests",
+      "provider": "openai",
+      "model": "gpt-3.5-turbo"
     },
-    "anthropic": {
-      "name": "Anthropic",
-      "agents": ["default", "claude"],
-      "models": ["claude-3-opus", "claude-3-sonnet", "claude-3-haiku"]
+    {
+      "name": "app1-assistant",
+      "description": "Specialized assistant for Application 1",
+      "provider": "openai",
+      "model": "gpt-4"
+    },
+    {
+      "name": "app2-creative",
+      "description": "Creative writing agent for Application 2",
+      "provider": "anthropic",
+      "model": "claude-3-opus"
     }
+  ]
+}
+```
+
+### Get Specific Agent Info
+```bash
+GET /api/agents/:agentName
+```
+
+Get detailed information about a specific agent.
+
+**Example:**
+```bash
+GET /api/agents/app1-assistant
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "agent": {
+    "name": "app1-assistant",
+    "description": "Specialized assistant for Application 1",
+    "provider": {
+      "name": "OpenAI",
+      "type": "openai"
+    },
+    "model": {
+      "name": "gpt-4",
+      "maxTokens": 8192,
+      "supportsFunctions": true
+    },
+    "temperature": 0.7,
+    "apiKeyVar": "APP1_ASSISTANT_API_KEY"
   }
 }
 ```
@@ -120,25 +162,33 @@ Returns all available providers, agents, and models.
 POST /api/process
 ```
 
-Send a directive to be routed to the appropriate LLM.
+Send a request from your application with an agent identifier.
 
 **Request Body:**
 ```json
 {
-  "prompt": "Write a Python function to calculate fibonacci numbers",
-  "provider": "openai",
-  "agent": "default",
-  "model": "gpt-4",
-  "temperature": 0.7,
-  "maxTokens": 1000
+  "agent": "app1-assistant",
+  "prompt": "Explain quantum computing in simple terms"
 }
 ```
 
-**Minimal Request (auto-routing):**
+**Or with chat messages:**
 ```json
 {
-  "prompt": "Write a creative story about AI",
-  "keywords": ["creative"]
+  "agent": "app2-creative",
+  "messages": [
+    { "role": "user", "content": "Write a poem about AI" }
+  ]
+}
+```
+
+**Optional parameters:**
+```json
+{
+  "agent": "app3-coder",
+  "prompt": "Write a Python function to sort a list",
+  "temperature": 0.3,
+  "maxTokens": 1000
 }
 ```
 
@@ -146,15 +196,15 @@ Send a directive to be routed to the appropriate LLM.
 ```json
 {
   "success": true,
+  "agent": "app1-assistant",
   "routing": {
     "provider": "openai",
-    "agent": "default",
     "model": "gpt-4"
   },
   "response": {
     "provider": "openai",
     "model": "gpt-4",
-    "content": "Here's a Python function...",
+    "content": "Quantum computing is a type of computing that...",
     "usage": {
       "prompt_tokens": 15,
       "completion_tokens": 120,
@@ -164,18 +214,25 @@ Send a directive to be routed to the appropriate LLM.
 }
 ```
 
+**If no agent is specified, the default agent (`generic`) is used:**
+```json
+{
+  "prompt": "What is the weather like?"
+}
+```
+
 ### Test Routing (No LLM Call)
 ```bash
 POST /api/route-test
 ```
 
-Test how a directive would be routed without making an actual LLM call.
+Test how a request would be routed without making an actual LLM call.
 
 **Request:**
 ```json
 {
-  "prompt": "Quick question about code",
-  "keywords": ["fast"]
+  "agent": "fast-responder",
+  "prompt": "Test routing"
 }
 ```
 
@@ -183,60 +240,99 @@ Test how a directive would be routed without making an actual LLM call.
 ```json
 {
   "success": true,
+  "agent": "fast-responder",
   "routing": {
     "provider": "openai",
-    "agent": "default",
     "model": "gpt-3.5-turbo",
     "baseUrl": "https://api.openai.com/v1",
     "endpoint": "/chat/completions",
     "maxTokens": 4096,
-    "supportsFunctions": true
+    "supportsFunctions": true,
+    "temperature": 0.7,
+    "apiKeyVar": "FAST_RESPONDER_API_KEY"
   }
 }
 ```
 
-## 🧠 Routing Logic
-
-Black Betty uses intelligent routing to select the best LLM for your request:
-
-### 1. Explicit Routing
-Specify exactly which provider/agent/model to use:
-```json
-{
-  "prompt": "Your question",
-  "provider": "anthropic",
-  "agent": "claude",
-  "model": "claude-3-opus"
-}
-```
-
-### 2. Keyword-Based Routing
-Use keywords to let Black Betty choose:
-```json
-{
-  "prompt": "Your question",
-  "keywords": ["creative"]  // Routes to Claude Opus
-}
-```
-
-Available keywords (configurable in `config/llm-config.json`):
-- `code` → OpenAI GPT-4
-- `creative` → Anthropic Claude-3-Opus
-- `fast` → OpenAI GPT-3.5-Turbo
-- `analysis` → Google Gemini Pro
-- `assistant` → OpenAI Assistant Agent
-
-### 3. Intent Detection
-Black Betty analyzes your prompt to detect intent:
-- Code-related prompts → GPT-4
-- Creative writing → Claude-3-Opus
-- Quick questions → GPT-3.5-Turbo
-
 ## 🔧 Configuration
 
-### Adding a New Provider
+### Agent Configuration
 
-Edit `config/llm-config.json`:
+Agents are defined in `config/llm-config.json`:
+
+```json
+{
+  "agents": {
+    "your-agent-name": {
+      "description": "Description of what this agent does",
+      "provider": "openai",
+      "model": "gpt-4",
+      "apiKeyVar": "YOUR_AGENT_API_KEY",
+      "temperature": 0.7
+    }
+  }
+}
+```
+
+**Agent Properties:**
+- `description`: Human-readable description of the agent's purpose
+- `provider`: LLM provider (`openai`, `anthropic`, `google`, `cohere`)
+- `model`: Specific model to use (must exist in the provider's models list)
+- `apiKeyVar`: Environment variable name containing the API key
+- `temperature`: Default temperature for this agent (0.0 - 1.0)
+
+### Adding a New Agent
+
+**Step 1:** Add agent to `config/llm-config.json`:
+```json
+{
+  "agents": {
+    "myapp-chatbot": {
+      "description": "Customer service chatbot for MyApp",
+      "provider": "openai",
+      "model": "gpt-4",
+      "apiKeyVar": "MYAPP_CHATBOT_API_KEY",
+      "temperature": 0.8
+    }
+  }
+}
+```
+
+**Step 2:** Add API key to `.env`:
+```env
+MYAPP_CHATBOT_API_KEY=sk-your-key-here
+```
+
+**Step 3:** Use it from your application:
+```javascript
+const response = await fetch('https://your-server/api/process', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    agent: 'myapp-chatbot',
+    prompt: 'How can I help you today?'
+  })
+});
+```
+
+### Pre-configured Agents
+
+Black Betty comes with these example agents:
+
+| Agent | Provider | Model | Use Case |
+|-------|----------|-------|----------|
+| `generic` | OpenAI | gpt-3.5-turbo | Default/general purpose |
+| `app1-assistant` | OpenAI | gpt-4 | Application 1 assistant |
+| `app2-creative` | Anthropic | claude-3-opus | Creative writing |
+| `app3-coder` | OpenAI | gpt-4-turbo | Code generation |
+| `analysis-agent` | Google | gemini-pro | Data analysis |
+| `fast-responder` | OpenAI | gpt-3.5-turbo | Quick responses |
+
+Customize these or add your own in the config file.
+
+### Adding a New LLM Provider
+
+To add a new provider, edit `config/llm-config.json`:
 
 ```json
 {
@@ -250,179 +346,160 @@ Edit `config/llm-config.json`:
           "maxTokens": 4096,
           "supportsFunctions": false
         }
-      },
-      "agents": {
-        "default": {
-          "model": "model-name",
-          "keyVar": "NEWPROVIDER_API_KEY"
-        }
       }
     }
   }
 }
 ```
 
-Add the API key to your `.env`:
-```env
-NEWPROVIDER_API_KEY=your_key_here
-```
-
-### Adding Agent-Specific Keys
-
-If you have different API keys for different use cases:
-
-1. Add to `.env`:
-```env
-OPENAI_RESEARCH_KEY=sk-research-key-here
-```
-
-2. Update `config/llm-config.json`:
-```json
-{
-  "llms": {
-    "openai": {
-      "agents": {
-        "research": {
-          "model": "gpt-4",
-          "keyVar": "OPENAI_RESEARCH_KEY"
-        }
-      }
-    }
-  }
-}
-```
-
-3. Use it:
-```json
-{
-  "prompt": "Research question",
-  "provider": "openai",
-  "agent": "research"
-}
-```
+Then update `src/llm-client.js` to add the integration logic.
 
 ## 🚂 Railway Deployment
 
-### Option 1: Deploy via Railway CLI
+### Deploy to Railway
 
-1. Install Railway CLI:
-```bash
-npm install -g @railway/cli
-```
-
-2. Login to Railway:
-```bash
-railway login
-```
-
-3. Initialize and deploy:
-```bash
-cd Black-Betty
-railway init
-railway up
-```
-
-4. Add environment variables:
-```bash
-railway variables set OPENAI_API_KEY=sk-...
-railway variables set ANTHROPIC_API_KEY=sk-ant-...
-railway variables set API_SECRET_KEY=your_secret
-```
-
-### Option 2: Deploy via GitHub
-
-1. Push your repo to GitHub:
+1. **Push to GitHub:**
 ```bash
 git add .
-git commit -m "Initial commit"
-git remote add origin https://github.com/yourusername/black-betty.git
-git push -u origin main
+git commit -m "Configure Black Betty for my applications"
+git push origin main
 ```
 
-2. In Railway dashboard:
+2. **In Railway Dashboard:**
    - Create new project
-   - Connect to your GitHub repo
+   - Connect to your GitHub repository
    - Railway will auto-detect Node.js
-   - Add environment variables in Railway dashboard
 
-### Environment Variables in Railway
+3. **Add Environment Variables in Railway:**
+   - `GENERIC_API_KEY`
+   - `APP1_ASSISTANT_API_KEY`
+   - `APP2_CREATIVE_API_KEY`
+   - (etc. for all your agents)
+   - `API_SECRET_KEY`
+   - `ALLOWED_ORIGINS`
 
-Set these in Railway dashboard:
-- `OPENAI_API_KEY`
-- `ANTHROPIC_API_KEY`
-- `GOOGLE_API_KEY`
-- `COHERE_API_KEY`
-- `API_SECRET_KEY` (for authentication)
-- `ALLOWED_ORIGINS` (comma-separated list)
-- `PORT` (Railway sets this automatically)
+4. **Deploy:**
+   - Railway deploys automatically on push
+
+### Railway Environment Variables
+
+In the Railway dashboard, add each API key from your `.env` file as environment variables. Railway will automatically set `PORT`.
 
 ## 🔐 Security
 
 ### Authentication
 
-Black Betty supports optional Bearer token authentication:
+Set `API_SECRET_KEY` in your `.env` to enable authentication:
 
-1. Set `API_SECRET_KEY` in your `.env`
-2. Include in requests:
 ```bash
-curl -X POST https://your-domain.com/api/process \
+curl -X POST https://your-server/api/process \
   -H "Authorization: Bearer your_secret_key" \
   -H "Content-Type: application/json" \
-  -d '{"prompt": "Hello"}'
+  -d '{"agent": "generic", "prompt": "Hello"}'
 ```
 
 ### CORS
 
-Configure allowed origins in `.env`:
+Configure allowed origins:
 ```env
-ALLOWED_ORIGINS=https://app1.com,https://app2.com
+ALLOWED_ORIGINS=https://app1.com,https://app2.com,https://app3.com
 ```
 
-### API Keys
+### API Key Management
 
-- Never commit `.env` to git
-- Use Railway's environment variables for production
+- **Never** commit `.env` to git (already in `.gitignore`)
+- Use Railway environment variables for production
+- Use different API keys for each agent/application for granular control
 - Rotate keys regularly
-- Use agent-specific keys for granular control
+- Monitor usage through provider dashboards
 
 ## 📝 Example Usage from Applications
 
-### JavaScript/Node.js
+### JavaScript/Node.js Application
 ```javascript
-const response = await fetch('https://your-black-betty.railway.app/api/process', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'Authorization': 'Bearer your_secret_key'
-  },
-  body: JSON.stringify({
-    prompt: 'Explain quantum computing',
-    keywords: ['analysis']
-  })
-});
+class BlackBettyClient {
+  constructor(baseUrl, apiSecret) {
+    this.baseUrl = baseUrl;
+    this.apiSecret = apiSecret;
+  }
 
-const data = await response.json();
-console.log(data.response.content);
+  async sendRequest(agent, prompt, options = {}) {
+    const response = await fetch(`${this.baseUrl}/api/process`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${this.apiSecret}`
+      },
+      body: JSON.stringify({
+        agent,
+        prompt,
+        ...options
+      })
+    });
+
+    const data = await response.json();
+    if (!data.success) {
+      throw new Error(data.error);
+    }
+    
+    return data.response.content;
+  }
+}
+
+// Usage in your app
+const client = new BlackBettyClient(
+  'https://your-black-betty.railway.app',
+  'your_secret_key'
+);
+
+// Use your app-specific agent
+const answer = await client.sendRequest(
+  'app1-assistant',
+  'What are the best practices for React hooks?'
+);
+console.log(answer);
 ```
 
-### Python
+### Python Application
 ```python
 import requests
 
-response = requests.post(
-    'https://your-black-betty.railway.app/api/process',
-    headers={
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer your_secret_key'
-    },
-    json={
-        'prompt': 'Write a poem about mountains',
-        'keywords': ['creative']
-    }
+class BlackBettyClient:
+    def __init__(self, base_url, api_secret):
+        self.base_url = base_url
+        self.headers = {
+            'Content-Type': 'application/json',
+            'Authorization': f'Bearer {api_secret}'
+        }
+    
+    def send_request(self, agent, prompt, **options):
+        response = requests.post(
+            f'{self.base_url}/api/process',
+            headers=self.headers,
+            json={
+                'agent': agent,
+                'prompt': prompt,
+                **options
+            }
+        )
+        data = response.json()
+        if not data['success']:
+            raise Exception(data['error'])
+        
+        return data['response']['content']
+
+# Usage in your app
+client = BlackBettyClient(
+    'https://your-black-betty.railway.app',
+    'your_secret_key'
 )
 
-data = response.json()
-print(data['response']['content'])
+# Use your app-specific agent
+answer = client.send_request(
+    'app2-creative',
+    'Write a tagline for an eco-friendly product'
+)
+print(answer)
 ```
 
 ### cURL
@@ -431,37 +508,107 @@ curl -X POST https://your-black-betty.railway.app/api/process \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer your_secret_key" \
   -d '{
-    "prompt": "Quick code review tips",
-    "keywords": ["fast"]
+    "agent": "app3-coder",
+    "prompt": "Write a function to validate email addresses"
   }'
 ```
 
-## 🛠️ Development
+## 🎯 Workflow Example
 
-### Running Tests
-```bash
-npm test
+**Scenario:** You have 3 applications that need AI capabilities:
+
+1. **E-commerce App** - Needs product descriptions
+2. **Code Editor** - Needs code completion
+3. **Content Platform** - Needs article writing
+
+**Setup:**
+
+1. Create agents in `config/llm-config.json`:
+```json
+{
+  "agents": {
+    "ecommerce-writer": {
+      "description": "Product description generator",
+      "provider": "anthropic",
+      "model": "claude-3-opus",
+      "apiKeyVar": "ECOMMERCE_WRITER_API_KEY",
+      "temperature": 0.8
+    },
+    "code-completer": {
+      "description": "Code completion assistant",
+      "provider": "openai",
+      "model": "gpt-4-turbo",
+      "apiKeyVar": "CODE_COMPLETER_API_KEY",
+      "temperature": 0.3
+    },
+    "article-writer": {
+      "description": "Article and blog post writer",
+      "provider": "anthropic",
+      "model": "claude-3-sonnet",
+      "apiKeyVar": "ARTICLE_WRITER_API_KEY",
+      "temperature": 0.7
+    }
+  }
+}
 ```
 
-### Linting
-Add your preferred linter to `package.json`.
+2. Add API keys to Railway environment variables
 
-### Adding New LLM Providers
+3. Each app calls Black Betty:
 
-1. Add provider config to `config/llm-config.json`
-2. Add API integration method in `src/llm-client.js`
-3. Test with `/api/route-test` endpoint
+```javascript
+// E-commerce App
+const description = await blackBetty.sendRequest(
+  'ecommerce-writer',
+  'Write a product description for: Bamboo Cutting Board'
+);
 
-## 📊 Monitoring
+// Code Editor
+const completion = await blackBetty.sendRequest(
+  'code-completer',
+  'Complete this function: def calculate_tax(amount, rate):'
+);
 
-Monitor your Black Betty instance:
-- Check `/health` endpoint regularly
-- Monitor Railway logs for errors
-- Track API usage through provider dashboards
+// Content Platform
+const article = await blackBetty.sendRequest(
+  'article-writer',
+  'Write an article about sustainable fashion trends in 2026'
+);
+```
 
-## 🤝 Contributing
+Each request automatically uses the correct API key and LLM!
 
-This is your personal AI distribution hub. Customize it to fit your needs!
+## 🛠️ Development
+
+### Project Commands
+```bash
+npm start          # Start production server
+npm run dev        # Start development server with auto-reload
+npm test           # Run tests (configure as needed)
+```
+
+### Monitoring
+- Check `/health` endpoint for uptime
+- Monitor Railway logs for request tracking
+- Review provider dashboards for API usage
+- Look for log entries: `[timestamp] Request from agent 'agent-name' → provider/model`
+
+## 📊 Cost Management
+
+With agent-specific API keys, you can:
+- Track costs per application
+- Use cheaper models for less critical tasks
+- Assign billing to specific projects
+- Set rate limits per agent through provider dashboards
+
+## 🤝 Support & Customization
+
+Black Betty is your personal AI distribution hub. Customize it to fit your specific needs:
+- Add new agents for new applications
+- Integrate additional LLM providers
+- Modify routing logic
+- Add request logging or analytics
+- Implement rate limiting per agent
 
 ## 📄 License
 
@@ -469,4 +616,5 @@ MIT
 
 ---
 
-**Black Betty - Whoa Black Betty, bam-ba-lam** 🎸
+**Black Betty - Whoa Black Betty, bam-ba-lam** 🎸  
+*Centralized AI distribution for your application network*

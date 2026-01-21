@@ -23,25 +23,36 @@ class ConfigManager {
     }
   }
 
-  getApiKey(provider, agent = 'default') {
-    const llmConfig = this.config.llms[provider];
-    if (!llmConfig) {
-      throw new Error(`Provider '${provider}' not found in configuration`);
+  getAgent(agentName) {
+    const agent = this.config.agents[agentName];
+    if (!agent) {
+      throw new Error(`Agent '${agentName}' not found in configuration`);
     }
+    return agent;
+  }
 
-    const agentConfig = llmConfig.agents[agent];
-    if (!agentConfig) {
-      throw new Error(`Agent '${agent}' not found for provider '${provider}'`);
-    }
-
-    const keyVar = agentConfig.keyVar;
-    const apiKey = process.env[keyVar];
+  getApiKey(agentName) {
+    const agent = this.getAgent(agentName);
+    const apiKey = process.env[agent.apiKeyVar];
 
     if (!apiKey) {
-      throw new Error(`API key '${keyVar}' not found in environment variables`);
+      throw new Error(`API key '${agent.apiKeyVar}' not found in environment variables for agent '${agentName}'`);
     }
 
     return apiKey;
+  }
+
+  getAllAgents() {
+    return Object.keys(this.config.agents).map(name => ({
+      name,
+      description: this.config.agents[name].description,
+      provider: this.config.agents[name].provider,
+      model: this.config.agents[name].model
+    }));
+  }
+
+  getDefaultAgent() {
+    return this.config.defaultAgent || 'generic';
   }
 
   getProviderConfig(provider) {
@@ -63,10 +74,6 @@ class ConfigManager {
 
   getAllProviders() {
     return Object.keys(this.config.llms);
-  }
-
-  getRoutingConfig() {
-    return this.config.routing;
   }
 }
 

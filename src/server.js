@@ -45,11 +45,11 @@ app.get('/health', (req, res) => {
   });
 });
 
-// Get available routes (providers, agents, models)
-app.get('/api/routes', authenticate, (req, res) => {
+// Get available agents
+app.get('/api/agents', authenticate, (req, res) => {
   try {
-    const routes = router.getAvailableRoutes();
-    res.json({ success: true, routes });
+    const agents = router.getAvailableAgents();
+    res.json({ success: true, agents });
   } catch (error) {
     res.status(500).json({ 
       success: false, 
@@ -58,39 +58,52 @@ app.get('/api/routes', authenticate, (req, res) => {
   }
 });
 
-// Main endpoint: Process directive and route to LLM
+// Get specific agent information
+app.get('/api/agents/:agentName', authenticate, (req, res) => {
+  try {
+    const agentInfo = router.getAgentInfo(req.params.agentName);
+    res.json({ success: true, agent: agentInfo });
+  } catch (error) {
+    res.status(404).json({ 
+      success: false, 
+      error: error.message 
+    });
+  }
+});
+
+// Main endpoint: Process request from application with specified agent
 app.post('/api/process', authenticate, async (req, res) => {
   try {
-    const directive = req.body;
+    const request = req.body;
     
     // Validate request
-    if (!directive.prompt && !directive.messages) {
+    if (!request.prompt && !request.messages) {
       return res.status(400).json({ 
         success: false, 
         error: 'Missing required field: prompt or messages' 
       });
     }
 
-    // Route the request
-    const routeConfig = router.route(directive);
-    console.log(`Routing to: ${routeConfig.provider}/${routeConfig.agent}/${routeConfig.model}`);
+    // Route the request to the appropriate agent
+    const routeConfig = router.route(request);
+    console.log(`[${new Date().toISOString()}] Request from agent '${routeConfig.agent}' → ${routeConfig.provider}/${routeConfig.model}`);
 
     // Create client and send request
     const client = new LLMClient(routeConfig);
-    const response = await client.send(directive);
+    const response = await client.send(request);
 
     res.json({ 
       success: true, 
+      agent: routeConfig.agent,
       routing: {
         provider: routeConfig.provider,
-        agent: routeConfig.agent,
         model: routeConfig.model
       },
       response 
     });
 
   } catch (error) {
-    console.error('Error processing request:', error);
+    console.error('[ERROR]', error.message);
     res.status(500).json({ 
       success: false, 
       error: error.message,
@@ -102,19 +115,21 @@ app.post('/api/process', authenticate, async (req, res) => {
 // Endpoint for testing routing without making an actual LLM call
 app.post('/api/route-test', authenticate, (req, res) => {
   try {
-    const directive = req.body;
-    const routeConfig = router.route(directive);
+    const request = req.body;
+    const routeConfig = router.route(request);
     
     res.json({ 
       success: true,
+      agent: routeConfig.agent,
       routing: {
         provider: routeConfig.provider,
-        agent: routeConfig.agent,
         model: routeConfig.model,
         baseUrl: routeConfig.baseUrl,
         endpoint: routeConfig.endpoint,
         maxTokens: routeConfig.maxTokens,
-        supportsFunctions: routeConfig.supportsFunctions
+        supportsFunctions: routeConfig.supportsFunctions,
+        temperature: routeConfig.temperature,
+        apiKeyVar: router.getAgentInfo(routeConfig.agent).apiKeyVar
       }
     });
   } catch (error) {

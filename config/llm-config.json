@@ -1,4 +1,48 @@
 {
+  "agents": {
+    "generic": {
+      "description": "Default generic agent for general purpose requests",
+      "provider": "openai",
+      "model": "gpt-3.5-turbo",
+      "apiKeyVar": "GENERIC_API_KEY",
+      "temperature": 0.7
+    },
+    "app1-assistant": {
+      "description": "Specialized assistant for Application 1",
+      "provider": "openai",
+      "model": "gpt-4",
+      "apiKeyVar": "APP1_ASSISTANT_API_KEY",
+      "temperature": 0.7
+    },
+    "app2-creative": {
+      "description": "Creative writing agent for Application 2",
+      "provider": "anthropic",
+      "model": "claude-3-opus",
+      "apiKeyVar": "APP2_CREATIVE_API_KEY",
+      "temperature": 0.9
+    },
+    "app3-coder": {
+      "description": "Code generation agent for Application 3",
+      "provider": "openai",
+      "model": "gpt-4-turbo",
+      "apiKeyVar": "APP3_CODER_API_KEY",
+      "temperature": 0.3
+    },
+    "analysis-agent": {
+      "description": "Data analysis agent",
+      "provider": "google",
+      "model": "gemini-pro",
+      "apiKeyVar": "ANALYSIS_AGENT_API_KEY",
+      "temperature": 0.5
+    },
+    "fast-responder": {
+      "description": "Fast response agent for quick queries",
+      "provider": "openai",
+      "model": "gpt-3.5-turbo",
+      "apiKeyVar": "FAST_RESPONDER_API_KEY",
+      "temperature": 0.7
+    }
+  },
   "llms": {
     "openai": {
       "name": "OpenAI",
@@ -18,16 +62,6 @@
           "endpoint": "/chat/completions",
           "maxTokens": 4096,
           "supportsFunctions": true
-        }
-      },
-      "agents": {
-        "default": {
-          "model": "gpt-4",
-          "keyVar": "OPENAI_API_KEY"
-        },
-        "assistant": {
-          "model": "gpt-4-turbo",
-          "keyVar": "OPENAI_AGENT_ASSISTANT_KEY"
         }
       }
     },
@@ -50,16 +84,6 @@
           "maxTokens": 200000,
           "supportsFunctions": false
         }
-      },
-      "agents": {
-        "default": {
-          "model": "claude-3-sonnet",
-          "keyVar": "ANTHROPIC_API_KEY"
-        },
-        "claude": {
-          "model": "claude-3-opus",
-          "keyVar": "ANTHROPIC_AGENT_CLAUDE_KEY"
-        }
       }
     },
     "google": {
@@ -70,12 +94,6 @@
           "endpoint": "/models/gemini-pro:generateContent",
           "maxTokens": 30720,
           "supportsFunctions": true
-        }
-      },
-      "agents": {
-        "default": {
-          "model": "gemini-pro",
-          "keyVar": "GOOGLE_API_KEY"
         }
       }
     },
@@ -88,24 +106,8 @@
           "maxTokens": 4096,
           "supportsFunctions": false
         }
-      },
-      "agents": {
-        "default": {
-          "model": "command",
-          "keyVar": "COHERE_API_KEY"
-        }
       }
     }
   },
-  "routing": {
-    "keywords": {
-      "code": ["openai", "gpt-4"],
-      "creative": ["anthropic", "claude-3-opus"],
-      "fast": ["openai", "gpt-3.5-turbo"],
-      "analysis": ["google", "gemini-pro"],
-      "assistant": ["openai", "assistant"]
-    },
-    "defaultProvider": "openai",
-    "defaultAgent": "default"
-  }
+  "defaultAgent": "generic"
 }

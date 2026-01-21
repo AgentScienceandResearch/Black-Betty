@@ -6,158 +6,79 @@ class LLMRouter {
   }
 
   /**
-   * Route a request to the appropriate LLM based on directive
-   * @param {Object} directive - The incoming directive/request
-   * @param {string} directive.prompt - The user's prompt/message
-   * @param {string} [directive.provider] - Specific provider to use
-   * @param {string} [directive.agent] - Specific agent to use
-   * @param {string} [directive.model] - Specific model to use
-   * @param {Array} [directive.keywords] - Keywords for automatic routing
+   * Route a request to the appropriate LLM based on agent identifier
+   * @param {Object} request - The incoming request
+   * @param {string} [request.agent] - The agent identifier from the application
+   * @param {string} request.prompt - The user's prompt/message
+   * @param {Array} [request.messages] - Alternative to prompt for chat format
    * @returns {Object} Routing information
    */
-  route(directive) {
-    const { prompt, provider, agent, model, keywords } = directive;
+  route(request) {
+    const { agent, prompt, messages } = request;
 
-    // If provider is explicitly specified, use it
-    if (provider) {
-      return this.buildRouteConfig(provider, agent, model);
+    // Validate that we have a prompt or messages
+    if (!prompt && !messages) {
+      throw new Error('Request must include either "prompt" or "messages"');
     }
 
-    // If keywords are provided, use keyword-based routing
-    if (keywords && keywords.length > 0) {
-      const routedProvider = this.routeByKeywords(keywords);
-      return this.buildRouteConfig(routedProvider.provider, routedProvider.agent, model);
-    }
+    // Get the agent name (use default if not specified)
+    const agentName = agent || this.configManager.getDefaultAgent();
 
-    // Attempt to detect intent from prompt
-    const detectedRoute = this.detectIntentFromPrompt(prompt);
-    return this.buildRouteConfig(
-      detectedRoute.provider,
-      detectedRoute.agent,
-      detectedRoute.model
-    );
-  }
+    // Get agent configuration
+    const agentConfig = this.configManager.getAgent(agentName);
 
-  /**
-   * Build route configuration with provider, agent, and API key
-   */
-  buildRouteConfig(provider, agent = 'default', model = null) {
-    provider = provider || this.configManager.getRoutingConfig().defaultProvider;
-    agent = agent || this.configManager.getRoutingConfig().defaultAgent;
+    // Get API key for this agent
+    const apiKey = this.configManager.getApiKey(agentName);
 
-    const providerConfig = this.configManager.getProviderConfig(provider);
-    const agentConfig = providerConfig.agents[agent];
-    
-    if (!agentConfig) {
-      throw new Error(`Agent '${agent}' not found for provider '${provider}'`);
-    }
+    // Get provider configuration
+    const providerConfig = this.configManager.getProviderConfig(agentConfig.provider);
 
-    const selectedModel = model || agentConfig.model;
-    const apiKey = this.configManager.getApiKey(provider, agent);
-    const modelConfig = this.configManager.getModelConfig(provider, selectedModel);
+    // Get model configuration
+    const modelConfig = this.configManager.getModelConfig(agentConfig.provider, agentConfig.model);
 
     return {
-      provider,
-      agent,
-      model: selectedModel,
+      agent: agentName,
+      provider: agentConfig.provider,
+      model: agentConfig.model,
       apiKey,
       baseUrl: providerConfig.baseUrl,
       endpoint: modelConfig.endpoint,
       maxTokens: modelConfig.maxTokens,
-      supportsFunctions: modelConfig.supportsFunctions
+      supportsFunctions: modelConfig.supportsFunctions,
+      temperature: agentConfig.temperature || 0.7
     };
   }
 
   /**
-   * Route based on keywords
+   * Get all available agents
    */
-  routeByKeywords(keywords) {
-    const routingConfig = this.configManager.getRoutingConfig();
-    
-    for (const keyword of keywords) {
-      const keywordLower = keyword.toLowerCase();
-      if (routingConfig.keywords[keywordLower]) {
-        const [provider, agentOrModel] = routingConfig.keywords[keywordLower];
-        
-        // Check if it's an agent or model
-        const providerConfig = this.configManager.getProviderConfig(provider);
-        const isAgent = providerConfig.agents[agentOrModel] !== undefined;
-        
-        return {
-          provider,
-          agent: isAgent ? agentOrModel : 'default',
-          model: !isAgent ? agentOrModel : null
-        };
-      }
-    }
+  getAvailableAgents() {
+    return this.configManager.getAllAgents();
+  }
 
-    // Default routing
+  /**
+   * Get agent details
+   */
+  getAgentInfo(agentName) {
+    const agent = this.configManager.getAgent(agentName);
+    const providerConfig = this.configManager.getProviderConfig(agent.provider);
+    const modelConfig = this.configManager.getModelConfig(agent.provider, agent.model);
+
     return {
-      provider: routingConfig.defaultProvider,
-      agent: routingConfig.defaultAgent,
-      model: null
+      name: agentName,
+      description: agent.description,
+      provider: {
+        name: providerConfig.name,
+        type: agent.provider
+      },
+      model: {
+        name: agent.model,
+        maxTokens: modelConfig.maxTokens,
+        supportsFunctions: modelConfig.supportsFunctions
+      },
+      temperature: agent.temperature,
+      apiKeyVar: agent.apiKeyVar
     };
-  }
-
-  /**
-   * Detect intent from the prompt text
-   */
-  detectIntentFromPrompt(prompt) {
-    const promptLower = prompt.toLowerCase();
-    const routingConfig = this.configManager.getRoutingConfig();
-
-    // Check for keywords in the prompt
-    for (const [keyword, [provider, agentOrModel]] of Object.entries(routingConfig.keywords)) {
-      if (promptLower.includes(keyword)) {
-        const providerConfig = this.configManager.getProviderConfig(provider);
-        const isAgent = providerConfig.agents[agentOrModel] !== undefined;
-        
-        return {
-          provider,
-          agent: isAgent ? agentOrModel : 'default',
-          model: !isAgent ? agentOrModel : null
-        };
-      }
-    }
-
-    // Advanced detection patterns
-    if (promptLower.match(/write|code|program|function|debug/)) {
-      return { provider: 'openai', agent: 'default', model: 'gpt-4' };
-    }
-    
-    if (promptLower.match(/creative|story|poem|artistic/)) {
-      return { provider: 'anthropic', agent: 'default', model: 'claude-3-opus' };
-    }
-    
-    if (promptLower.match(/quick|fast|simple/)) {
-      return { provider: 'openai', agent: 'default', model: 'gpt-3.5-turbo' };
-    }
-
-    // Default
-    return {
-      provider: routingConfig.defaultProvider,
-      agent: routingConfig.defaultAgent,
-      model: null
-    };
-  }
-
-  /**
-   * Get available providers and their agents
-   */
-  getAvailableRoutes() {
-    const providers = this.configManager.getAllProviders();
-    const routes = {};
-
-    for (const provider of providers) {
-      const config = this.configManager.getProviderConfig(provider);
-      routes[provider] = {
-        name: config.name,
-        agents: Object.keys(config.agents),
-        models: Object.keys(config.models)
-      };
-    }
-
-    return routes;
   }
 }
 
