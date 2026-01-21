@@ -1,0 +1,111 @@
+{
+  "llms": {
+    "openai": {
+      "name": "OpenAI",
+      "baseUrl": "https://api.openai.com/v1",
+      "models": {
+        "gpt-4": {
+          "endpoint": "/chat/completions",
+          "maxTokens": 8192,
+          "supportsFunctions": true
+        },
+        "gpt-4-turbo": {
+          "endpoint": "/chat/completions",
+          "maxTokens": 128000,
+          "supportsFunctions": true
+        },
+        "gpt-3.5-turbo": {
+          "endpoint": "/chat/completions",
+          "maxTokens": 4096,
+          "supportsFunctions": true
+        }
+      },
+      "agents": {
+        "default": {
+          "model": "gpt-4",
+          "keyVar": "OPENAI_API_KEY"
+        },
+        "assistant": {
+          "model": "gpt-4-turbo",
+          "keyVar": "OPENAI_AGENT_ASSISTANT_KEY"
+        }
+      }
+    },
+    "anthropic": {
+      "name": "Anthropic",
+      "baseUrl": "https://api.anthropic.com/v1",
+      "models": {
+        "claude-3-opus": {
+          "endpoint": "/messages",
+          "maxTokens": 200000,
+          "supportsFunctions": false
+        },
+        "claude-3-sonnet": {
+          "endpoint": "/messages",
+          "maxTokens": 200000,
+          "supportsFunctions": false
+        },
+        "claude-3-haiku": {
+          "endpoint": "/messages",
+          "maxTokens": 200000,
+          "supportsFunctions": false
+        }
+      },
+      "agents": {
+        "default": {
+          "model": "claude-3-sonnet",
+          "keyVar": "ANTHROPIC_API_KEY"
+        },
+        "claude": {
+          "model": "claude-3-opus",
+          "keyVar": "ANTHROPIC_AGENT_CLAUDE_KEY"
+        }
+      }
+    },
+    "google": {
+      "name": "Google AI",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1",
+      "models": {
+        "gemini-pro": {
+          "endpoint": "/models/gemini-pro:generateContent",
+          "maxTokens": 30720,
+          "supportsFunctions": true
+        }
+      },
+      "agents": {
+        "default": {
+          "model": "gemini-pro",
+          "keyVar": "GOOGLE_API_KEY"
+        }
+      }
+    },
+    "cohere": {
+      "name": "Cohere",
+      "baseUrl": "https://api.cohere.ai/v1",
+      "models": {
+        "command": {
+          "endpoint": "/generate",
+          "maxTokens": 4096,
+          "supportsFunctions": false
+        }
+      },
+      "agents": {
+        "default": {
+          "model": "command",
+          "keyVar": "COHERE_API_KEY"
+        }
+      }
+    }
+  },
+  "routing": {
+    "keywords": {
+      "code": ["openai", "gpt-4"],
+      "creative": ["anthropic", "claude-3-opus"],
+      "fast": ["openai", "gpt-3.5-turbo"],
+      "analysis": ["google", "gemini-pro"],
+      "assistant": ["openai", "assistant"]
+    },
+    "defaultProvider": "openai",
+    "defaultAgent": "default"
+  }
+}
